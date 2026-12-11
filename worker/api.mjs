@@ -67,6 +67,11 @@ export async function api(request, db, bucket) {
     return ok({id});
   }
   if (route === '/api/quick' && request.method === 'POST') {
+    if(body.cancel && typeof body.id==='string'){
+      await run('DELETE FROM games WHERE id=? AND white=? AND quick=1 AND black IS NULL',body.id,player.id);
+      const paired=await one('SELECT id FROM games WHERE id=? AND black IS NOT NULL AND (white=? OR black=?)',body.id,player.id,player.id);
+      return ok(paired || {cancelled:true});
+    }
     if (body.cancel) {
       await run('DELETE FROM games WHERE white = ? AND quick = 1 AND black IS NULL', player.id);
       return ok({});
@@ -77,12 +82,14 @@ export async function api(request, db, bucket) {
         if (!own.black) await run('UPDATE games SET created = ? WHERE id = ? AND black IS NULL', now, own.id);
         return ok({id:own.id});
       }
+      return ok({cancelled:true});
     }
     const id = crypto.randomUUID().replaceAll('-', '');
-    const [,paired] = await db.batch([
+    const [,,paired] = await db.batch([
       db.prepare('DELETE FROM games WHERE white = ? AND quick = 1 AND black IS NULL').bind(player.id),
-      db.prepare('UPDATE games SET black = ?, quick = 0 WHERE id = (SELECT id FROM games WHERE quick = 1 AND preset = ? AND black IS NULL AND white <> ? AND created > ? ORDER BY created LIMIT 1) RETURNING id').bind(player.id, preset, player.id, now - 30000),
-      db.prepare('INSERT INTO games (id, white, preset, created, state, quick) SELECT ?, ?, ?, ?, ?, 1 WHERE changes() = 0').bind(id, player.id, preset, now, initial())
+      db.prepare('INSERT INTO games (id,white,preset,created,state,quick) VALUES (?,?,?,?,?,1)').bind(id,player.id,preset,now,initial()),
+      db.prepare('UPDATE games SET black = ?, match_ticket = ?, quick = 0 WHERE id = (SELECT id FROM games WHERE quick = 1 AND preset = ? AND black IS NULL AND white <> ? AND created > ? ORDER BY created LIMIT 1) RETURNING id').bind(player.id, id, preset, player.id, now - 30000),
+      db.prepare('DELETE FROM games WHERE id=? AND EXISTS (SELECT 1 FROM games WHERE black=? AND match_ticket=?)').bind(id,player.id,id)
     ]);
     return ok(paired.results[0] || {id});
   }

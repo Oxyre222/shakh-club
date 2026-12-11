@@ -17,6 +17,7 @@ if (!data.prepare("SELECT 1 FROM sqlite_master WHERE name = 'login_sessions'").g
     data.exec("COMMIT");
   } catch(error){ data.exec("ROLLBACK"); throw error; }
 }
+if (!data.prepare("SELECT 1 FROM pragma_table_info('games') WHERE name='match_ticket'").get()) data.exec(readFileSync(new URL('./drizzle/0002_match_ticket.sql',import.meta.url),'utf8'));
 const photoDirectory = resolve(process.env.HOD_AVATARS || fileURLToPath(new URL('./.local/avatars',import.meta.url)));
 function photoPath(key) {
   if(!/^avatars\/[a-f0-9]{32}$/.test(key))throw new Error('Invalid avatar key');

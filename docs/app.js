@@ -454,23 +454,39 @@ $$('[data-time]').forEach(button => {
   });
 });
 $('#local').onclick = () => withReplacement(() => { facing = 'w'; initBoard(); startLocal(); soundCue('start'); });
-function syncSearch() { $('#match-label').textContent = waiting?'Отменить поиск':'Найти соперника'; }
-$('#match').onclick = async () => {
-  if (waiting) {
-    waiting = false; online = null; syncSearch(); startLocal();
-    try { await request('/quick',{cancel:true}); } catch (error) { notify(error.message); }
+let queuedRequest, cancelling=false;
+function syncSearch() {
+  $('#match-label').textContent=cancelling?'Отменяем…':waiting?'Отменить поиск':'Найти соперника';
+  $('#match').disabled=cancelling;
+}
+$('#match').onclick=async()=>{
+  if(cancelling)return;
+  if(waiting){
+    cancelling=true;syncSearch();
+    try{
+      const ticket=await queuedRequest;
+      const result=await request('/quick',{cancel:true,id:ticket?.id||online?.id});
+      if(result.id){applyNetwork(await request('/games/'+result.id),true);notify('Соперник уже найден');}
+      else{waiting=false;online=null;startLocal();notify('Поиск отменён');}
+    }catch(error){notify(error.message);}
+    finally{cancelling=false;syncSearch();}
     return;
   }
-  if (online?.black && !online.state.result) { notify('Сначала заверши партию'); return; }
-  $('#match').disabled = true;
-  try {
-    await session();
-    const {id} = await request('/quick',{preset});
-    waiting = true; syncSearch();
-    applyNetwork(await request('/games/'+id),true);
-    if (waiting) notify('Ищем игрока с таким же контролем времени');
-  } catch (error) { waiting = false; syncSearch(); notify(error.message); }
-  finally { $('#match').disabled = false; }
+  if(online?.black && !online.state.result){notify('Сначала заверши партию');return;}
+  waiting=true;syncSearch();
+  const task=session().then(()=>request('/quick',{preset}));
+  queuedRequest=task;
+  try{
+    const {id}=await task;
+    if(cancelling||!waiting||queuedRequest!==task)return;
+    const game=await request('/games/'+id);
+    if(cancelling||!waiting||queuedRequest!==task)return;
+    applyNetwork(game,true);
+    if(waiting)notify('Ищем игрока с таким же контролем времени');
+  }catch(error){
+    if(!cancelling){waiting=false;notify(error.message);}
+    else if(!online)waiting=false;
+  }finally{syncSearch();}
 };
 async function invite(name) {
   return withReplacement(async () => {
@@ -559,16 +575,16 @@ $('#home-online').onclick=()=>{
 };
 let quickTick = 0;
 async function poll() {
-  if (!online || networkBusy || pollBusy || online.state.result) return;
+  if (!online || cancelling || networkBusy || pollBusy || online.state.result) return;
   pollBusy = true;
   const previousId = online.id;
   try {
     let result = await request('/games/'+previousId);
     if (!result.black && waiting && ++quickTick % 4 === 0) {
       const {id} = await request('/quick',{preset,waiting:previousId});
-      if (id !== previousId && waiting && online?.id === previousId) { applyNetwork(await request('/games/'+id),true); return; }
+      if (id && id !== previousId && waiting && online?.id === previousId) { applyNetwork(await request('/games/'+id),true); return; }
     }
-    if (online?.id === previousId && !networkBusy) applyNetwork(result);
+    if (!cancelling && online?.id === previousId && !networkBusy) applyNetwork(result);
   } catch { /* A temporary network error is retried on the next tick. */ }
   finally { pollBusy = false; }
 }
