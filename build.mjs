@@ -19,9 +19,13 @@ if(process.argv.includes('--pages')) {
   const engine=assets['/chess.js'][1].replace(/^export \{[^\n]+\};?$/m,'');
   const license=assets['/chess-license.txt'][1].replaceAll('*/','* /');
   const api=(await read('./worker/api.mjs')).replace(/^import[^\n]*\n/,'').replace('export async function api','async function api');
+  const bcryptModule=await read('./node_modules/bcryptjs/umd/index.js');
+  // Load the package's UMD build with the platform Web Crypto implementation.
+  const bcryptSource='const bcrypt = (()=>{ const exports={}; const module={exports}; const require=()=>globalThis.crypto;\n'+bcryptModule+'\nreturn module.exports;})();';
+  const accountsSource=(await read('./worker/accounts.mjs')).replace(/^import[^\n]*\n/,'');
   const entry=await read('./worker/entry.mjs');
   for(const dir of ['dist/server','dist/.openai'])await mkdir(url('./'+dir),{recursive:true});
   await copyFile(url('./.openai/hosting.json'),url('./dist/.openai/hosting.json'));
-  await writeFile(url('./dist/server/index.js'),'/*\n'+license+'\n*/\n'+engine+'\nconst assets = '+JSON.stringify(assets)+';\n'+api+'\n'+entry);
+  await writeFile(url('./dist/server/index.js'),'/*\n'+license+'\n*/\n'+engine+'\nconst assets = '+JSON.stringify(assets)+';\n'+bcryptSource+'\n'+accountsSource+'\n'+api+'\n'+entry);
   console.log('ШАХ · Worker build ready.');
 }

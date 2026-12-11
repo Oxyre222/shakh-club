@@ -8,6 +8,7 @@
     "build:pages": "node build.mjs --pages"
   },
   "dependencies": {
+    "bcryptjs": "3.0.3",
     "chess.js": "1.4.0"
   }
 }

@@ -1,7 +1,7 @@
 const responseHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; script-src 'self'; worker-src 'self'; style-src 'self'; base-uri 'none'; form-action 'self'"
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; script-src 'self'; worker-src 'self'; style-src 'self'; base-uri 'none'; form-action 'self'"
 };
 const pagesOrigin='https://oxyre222.github.io';
 function withCors(request,response) {
@@ -22,7 +22,7 @@ export default {
       let response;
       try {
         if (!env.DB)throw new Error('DB binding unavailable');
-        response=await api(request,env.DB);
+        response=await api(request,env.DB,env.BUCKET);
       } catch(error) {
         if(error instanceof Response) response=error;
         else {

@@ -1,17 +1,21 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fafafa"><meta name="description" content="ШАХ — шахматный клуб. Сыграй с ботом или другом, решай задачи и разбирай партии.">
+<meta name="theme-color" content="#0e0e0e"><meta name="description" content="ШАХ — шахматный клуб. Сыграй с ботом или другом, решай задачи и разбирай партии.">
 <title>ШАХ — шахматный клуб</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12'/%3E%3Cpath d='M13 15h8v26h7V15h8v26h7V15h8v34H13z' fill='white'/%3E%3C/svg%3E"><link rel="stylesheet" href="./styles.css"><script type="module" src="./app.js"></script></head>
 <body><header class="rail"><div class="bar">
 <a href="#home" class="brand" aria-label="ШАХ — главная"><span class="logo-sign" aria-hidden="true"><i></i><i></i><i></i></span>ШАХ</a>
 <nav class="nav" aria-label="Разделы"><a data-page="home" href="#home">Клуб</a><a data-page="game" href="#game">Играть</a><a data-page="puzzles" href="#puzzles">Задачи</a><a data-page="reports" href="#reports">Отчёты</a><a data-page="friends" href="#friends">Друзья <span class="badge" id="friend-count" hidden></span></a></nav>
-<div class="top-actions"><button class="icon-button" id="sound" aria-pressed="true" title="Выключить звук"><span data-icon="sound"></span><span class="sr">Звук</span></button><a class="top-profile" href="#profile" title="Профиль"><span class="avatar" id="nav-avatar">Г</span><span id="nav-name">Гость</span></a></div>
+<div class="top-actions"><button class="icon-button" id="sound" aria-pressed="true" title="Выключить звук"><span data-icon="sound"></span><span class="sr">Звук</span></button><a class="top-profile" href="#profile" title="Профиль"><span class="avatar" id="nav-avatar">Г</span><span id="nav-name">Войти</span></a></div>
 </div></header><main class="main"><div class="content">
 <section id="home" class="page">
-<div class="cover"><div class="cover-copy"><div class="kicker"><span class="rule"></span> Шахматный клуб</div>
-<h1>Твой<br><em>ход.</em></h1><p>Сыграй с ботом или вызови друга.<br>Каждую партию можно разобрать по ходам.</p>
-<div class="cover-actions"><button class="primary" id="home-bot"><span data-icon="knight"></span>Играть с ботом</button><button class="secondary" id="home-online"><span data-icon="globe"></span>Игра по сети</button></div><a class="resume text-button" href="#game" id="resume" hidden>Вернуться к партии</a></div>
-<figure class="poster"><canvas id="sculpture" aria-hidden="true"></canvas><figcaption><span>Король</span><span lang="en">K</span></figcaption><button type="button" id="motion" class="motion" aria-label="Приостановить анимацию" title="Приостановить анимацию">Ⅱ</button></figure></div>
+<h1 class="sr">ШАХ — шахматный клуб</h1>
+<figure class="kinetic-stage" aria-label="Анимация шахматных фигур">
+  <canvas id="sculpture" aria-hidden="true"></canvas>
+  <figcaption><span id="figure-name">Конь</span><span id="figure-step"></span></figcaption>
+  <button type="button" class="motion" id="motion" title="Приостановить анимацию" aria-label="Приостановить анимацию">Ⅱ</button>
+</figure>
+<div class="lobby-actions"><div class="lobby-heading"><h2>Сыграть партию</h2><a class="text-button" href="#game" id="resume" hidden>Вернуться к партии</a></div>
+<div class="cover-actions"><button class="primary" id="home-bot"><span data-icon="knight"></span>Играть с ботом</button><button class="secondary" id="home-online"><span data-icon="globe"></span>Игра по сети</button></div></div>
 <div class="club-modes"><a href="#puzzles"><span data-icon="puzzle"></span><div><h2>Задачи</h2><p>Тренируй тактику на доске</p></div></a><a href="#reports"><span data-icon="report"></span><div><h2>Отчёты</h2><p>Разбери ключевые ходы</p></div></a><a href="#friends"><span data-icon="friends"></span><div><h2>Друзья</h2><p>Пригласи соперника в клуб</p></div></a></div>
 </section>
 <section id="game" class="page" hidden><div class="hero"><div><div class="kicker">Игровой зал</div><h1>Партия</h1></div><button class="secondary" id="invite-top"><span data-icon="link"></span>Пригласить друга</button></div>
@@ -53,10 +57,32 @@
         </div>
       </section>
       <section id="profile" class="page" hidden>
-        <div class="hero"><div><h1>Профиль</h1><p>Выбери имя, которое увидят друзья и соперники.</p></div></div>
-        <div class="profile-layout">
-          <section class="panel form-panel"><h2 id="profile-heading">Создать профиль</h2><form id="profile-form"><label for="display-name">Имя</label><input id="display-name" name="name" autocomplete="off" maxlength="24" required placeholder="Имя игрока"><label for="profile-nick">Ник</label><input id="profile-nick" name="nick" autocomplete="off" pattern="[A-Za-z0-9_]{3,20}" minlength="3" maxlength="20" required placeholder="knight42"><p class="form-note">От 3 до 20 латинских букв, цифр или знаков подчёркивания. Вход сохраняется в этом браузере.</p><button class="primary" id="save-profile">Создать профиль</button></form></section>
-          <section class="panel form-panel profile-preview"><span class="avatar" id="profile-avatar">Г</span><h2 id="preview-name">Гость</h2><p id="preview-nick">Выбери собственный ник</p><a href="#friends" class="secondary">Открыть друзей</a></section>
+        <div class="hero"><h1>Профиль</h1></div>
+        <div class="account-layout">
+          <aside class="identity-card" aria-label="Карточка игрока">
+            <span class="avatar identity-avatar" id="profile-avatar">Г</span>
+            <div><h2 id="preview-name">Гость</h2><p id="preview-nick">Гостевой профиль</p></div>
+            <a href="#friends" class="text-button" id="profile-friends" hidden>Мои друзья</a>
+          </aside>
+          <section class="panel form-panel account-panel">
+            <div id="auth-box"><div class="auth-switch" aria-label="Доступ к профилю"><button type="button" id="tab-login" aria-pressed="true">Войти</button><button type="button" id="tab-register" aria-pressed="false">Регистрация</button></div>
+              <form id="auth-form" method="post">
+                <label for="auth-nick">Логин</label><input id="auth-nick" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" placeholder="knight42">
+                <p id="nick-help" class="form-note" hidden>От 3 до 20 латинских букв, цифр и подчёркиваний. По логину тебя найдут друзья.</p>
+                <div id="register-name" hidden><label for="auth-name">Имя в клубе</label><input id="auth-name" name="displayName" autocomplete="nickname" maxlength="24" placeholder="Как тебя называть"></div>
+                <label for="auth-password">Пароль</label><input id="auth-password" name="password" type="password" required autocomplete="current-password" maxlength="72">
+                <p id="password-help" class="form-note" hidden>Минимум 12 символов. Подойдёт длинная фраза.</p>
+                <button class="primary" id="auth-submit">Войти</button>
+              </form>
+            </div>
+            <div id="account-settings" hidden><h2>Настройки профиля</h2>
+              <form id="name-form" method="post"><label for="display-name">Имя в клубе</label><input id="display-name" name="name" autocomplete="nickname" maxlength="24" required><button class="secondary">Сохранить имя</button></form>
+              <div class="photo-section"><h3>Фото профиля</h3><p>Выбери фото или рисунок. Его увидят друзья и соперники.</p>
+                <input type="file" accept="image/jpeg,image/png,image/webp" id="photo-file" aria-label="Выбрать фото профиля"><div class="photo-actions"><button class="primary" type="button" id="save-photo" hidden>Сохранить фото</button><button class="text-button" type="button" id="cancel-photo" hidden>Отменить</button><button class="text-button" type="button" id="remove-photo" hidden>Убрать фото</button></div>
+              </div><button class="text-button" type="button" id="logout">Выйти из аккаунта</button>
+            </div>
+            <p id="account-status" role="status" aria-live="polite" hidden></p>
+          </section>
         </div>
       </section>
     </div>

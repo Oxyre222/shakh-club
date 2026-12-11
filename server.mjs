@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
+import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker from './dist/server/index.js';
 
@@ -8,6 +10,23 @@ const data = new DatabaseSync(process.env.HOD_DATABASE || fileURLToPath(new URL(
 if (!data.prepare("SELECT 1 FROM sqlite_master WHERE name = 'players'").get()) {
   data.exec(readFileSync(new URL('./drizzle/0000_club.sql',import.meta.url),'utf8'));
 }
+if (!data.prepare("SELECT 1 FROM sqlite_master WHERE name = 'login_sessions'").get()) {
+  data.exec("BEGIN");
+  try {
+    data.exec(readFileSync(new URL('./drizzle/0001_accounts.sql',import.meta.url),'utf8'));
+    data.exec("COMMIT");
+  } catch(error){ data.exec("ROLLBACK"); throw error; }
+}
+const photoDirectory = resolve(process.env.HOD_AVATARS || fileURLToPath(new URL('./.local/avatars',import.meta.url)));
+function photoPath(key) {
+  if(!/^avatars\/[a-f0-9]{32}$/.test(key))throw new Error('Invalid avatar key');
+  return join(photoDirectory,key.slice(8));
+}
+const BUCKET = {
+  async put(key,bytes){await mkdir(photoDirectory,{recursive:true});await writeFile(photoPath(key),bytes);},
+  async get(key){try{return {body:await readFile(photoPath(key))};}catch(error){if(error.code==='ENOENT')return null;throw error;}},
+  async delete(key){try{await unlink(photoPath(key));}catch(error){if(error.code!=='ENOENT')throw error;}}
+};
 const DB = {
   prepare(sql) {
     return { bind(...params) {
@@ -38,7 +57,7 @@ createServer(async (req,res) => {
     const url = new URL(req.url,'http://'+req.headers.host);
     const init = {method:req.method,headers:req.headers};
     if (req.method === 'POST') { init.body = req; init.duplex = 'half'; }
-    const response = await worker.fetch(new Request(url,init),{DB});
+    const response = await worker.fetch(new Request(url,init),{DB,BUCKET});
     res.writeHead(response.status,Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {

@@ -7,7 +7,7 @@ const publicName = (name, fallback) => typeof name === 'string' && name.trim() ?
 const ok = body => Response.json(body, {headers: {'Cache-Control': 'no-store'}});
 function fail(message, status = 400) { throw new Response(JSON.stringify({error: message}), {status, headers: {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store'}}); }
 
-export async function api(request, db) {
+export async function api(request, db, bucket) {
   const one = (sql, ...params) => db.prepare(sql).bind(...params).first();
   const all = async (sql, ...params) => (await db.prepare(sql).bind(...params).all()).results;
   const run = (sql, ...params) => db.prepare(sql).bind(...params).run();
@@ -16,8 +16,18 @@ export async function api(request, db) {
   const auth = request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
   let body = {};
   if (request.method === 'POST') {
-    const raw = await request.text();
-    if (raw.length > 4096) fail('Слишком большой запрос', 413);
+    const maxBytes=route==='/api/avatar'?92000:4096;
+    if(Number(request.headers.get('Content-Length'))>maxBytes)fail('Слишком большой запрос',413);
+    const reader=request.body?.getReader(), parts=[];
+    let size=0;
+    if(reader)while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>maxBytes){await reader.cancel();fail('Слишком большой запрос',413);}
+      parts.push(value);
+    }
+    const raw=await new Blob(parts).text();
     try { body = JSON.parse(raw); } catch { fail('Неверный запрос'); }
     if (!body || typeof body !== 'object') fail('Неверный запрос');
   } else if (request.method !== 'GET') fail('Неверный метод', 405);
@@ -26,25 +36,10 @@ export async function api(request, db) {
     await one('SELECT id FROM players LIMIT 1');
     return ok({online: true});
   }
-  if (route === '/api/session' && request.method === 'POST') {
-    const existing = auth && await one('SELECT id, token, name, nick FROM players WHERE token = ?', auth);
-    if (existing) return ok(existing);
-    const player = {id:crypto.randomUUID(), token:token(), name:'Гость', nick:null};
-    await run('INSERT INTO players VALUES (?, ?, NULL, ?, ?)', player.id, player.token, player.name, now);
-    return ok(player);
-  }
-  const player = auth && await one('SELECT id, name, nick, seen FROM players WHERE token = ?', auth);
-  if (!player) fail('Сеанс не найден. Обнови страницу.', 401);
-  if (now - player.seen > 30000) await run('UPDATE players SET seen = ? WHERE id = ?', now, player.id);
-
-  if (route === '/api/profile' && request.method === 'POST') {
-    const nick = typeof body.nick === 'string' ? body.nick.trim().toLowerCase() : '';
-    const name = publicName(body.name, '');
-    if (!name || !/^[a-z0-9_]{3,20}$/.test(nick)) fail('Проверь имя и ник');
-    const updated = await one('UPDATE OR IGNORE players SET nick = ?, name = ? WHERE id = ? RETURNING id, nick, name', nick, name, player.id);
-    if (!updated) fail('Этот ник уже занят', 409);
-    return ok(updated);
-  }
+  const identity=await accounts({request,route,body,db,one,run,now,auth,bucket});
+  if(identity instanceof Response)return identity;
+  const player=identity;
+  if(now-player.seen>30000)await run('UPDATE players SET seen=? WHERE id=?',now,player.id);
   if (route === '/api/friends') {
     if (!player.nick) fail('Сначала создай профиль');
     if (request.method === 'POST') {
@@ -59,7 +54,7 @@ export async function api(request, db) {
       }
     }
     return ok(await all(
-      'SELECT p.name, p.nick, p.seen, f.status, f.receiver = ? AS incoming FROM friendships f JOIN players p ON p.id = CASE WHEN f.sender = ? THEN f.receiver ELSE f.sender END WHERE f.sender = ? OR f.receiver = ? ORDER BY p.nick',
+      'SELECT p.name, p.nick, p.avatar, p.seen, f.status, f.receiver = ? AS incoming FROM friendships f JOIN players p ON p.id = CASE WHEN f.sender = ? THEN f.receiver ELSE f.sender END WHERE f.sender = ? OR f.receiver = ? ORDER BY p.nick',
       player.id, player.id, player.id, player.id
     ));
   }
@@ -95,7 +90,7 @@ export async function api(request, db) {
   const match = route.match(/^\/api\/games\/([a-f0-9]{32})$/);
   if (!match) fail('Страница не найдена', 404);
   const id = match[1];
-  const getGame = () => one('SELECT g.*, w.name AS whiteName, b.name AS blackName FROM games g JOIN players w ON w.id = g.white LEFT JOIN players b ON b.id = g.black WHERE g.id = ?', id);
+  const getGame = () => one('SELECT g.*, w.name AS whiteName, b.name AS blackName, w.avatar AS whiteAvatar, b.avatar AS blackAvatar FROM games g JOIN players w ON w.id = g.white LEFT JOIN players b ON b.id = g.black WHERE g.id = ?', id);
   let game = await getGame();
   if (!game || (!game.black && game.created < now - inviteAge)) fail('Приглашение больше недоступно', 404);
   if (game.white !== player.id && game.black !== player.id) {
@@ -148,5 +143,5 @@ export async function api(request, db) {
       }
     }
   }
-  return ok({id, color, preset:game.preset, white:game.whiteName, black:game.blackName, revision:game.revision, state, now});
+  return ok({id, color, preset:game.preset, white:game.whiteName, black:game.blackName, whiteAvatar:game.whiteAvatar, blackAvatar:game.blackAvatar, revision:game.revision, state, now});
 }

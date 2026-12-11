@@ -5,6 +5,7 @@ import { setIcon } from './icons.js';
 import { enableAudio, playSound } from './audio.js';
 import { setupStudy } from './study.js';
 import './sculpture.js';
+import { accountPanel,showAvatar } from './account.js';
 const apiOrigin = location.hostname==='oxyre222.github.io' ? 'https://hod-chess-room.reflectivebeak32.chatgpt.site' : '';
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -99,45 +100,57 @@ async function request(path, data) {
   let result;
   try { result = await response.json(); }
   catch { throw new Error('Сетевой режим временно недоступен'); }
-  if (!response.ok) throw new Error(result.error || 'Сетевой режим временно недоступен');
+  if (!response.ok) {const error=new Error(result.error || 'Сетевой режим временно недоступен');error.status=response.status;throw error;}
   return result;
 }
 async function session() {
   if (player) return player;
-  sessionTask ??= request('/session',{}).then(result => {
-    player = result;
-    save('hod-token',result.token);
-    renderProfile();
-    setConnection(true);
-    return player;
-  }).finally(() => { sessionTask = undefined; });
+  sessionTask ??= request('/session',{}).catch(async error=>{
+    if(error.status!==401)throw error;
+    clearIdentity();notify('Сеанс закончился. Для доступа к аккаунту войди снова.');
+    return request('/session',{});
+  }).then(result=>{
+    player=result;save('hod-token',result.token);account.render(player);
+    study.setOwner(result.registered?result.id:null);
+    setConnection(true);return player;
+  }).finally(()=>{sessionTask=undefined;});
   return sessionTask;
 }
 function setConnection(onlineNow) {
   $('.rail').classList.toggle('online',onlineNow);
   $('#connection').textContent = onlineNow ? 'Сеть доступна' : 'Локальный режим';
 }
-function renderProfile() {
-  const name = player?.name || 'Гость';
-  $('#nav-name').textContent = $('#preview-name').textContent = name;
-  $('#nav-avatar').textContent = $('#profile-avatar').textContent = name.slice(0,1).toUpperCase();
-  $('#preview-nick').textContent = player?.nick ? '@' + player.nick : 'Выбери собственный ник';
-  $('#profile-heading').textContent = player?.nick ? 'Редактировать профиль' : 'Создать профиль';
-  $('#save-profile').textContent = player?.nick ? 'Сохранить профиль' : 'Создать профиль';
-  $('#display-name').value = player?.nick ? name : '';
-  $('#profile-nick').value = player?.nick || '';
+const avatarUrl=key=>/^[a-f0-9]{32}$/.test(key || '')?apiOrigin+'/api/avatars/'+key:null;
+function clearIdentity(){
+  player=null;
+  try{localStorage.removeItem('hod-token');}catch{}
+  study.setOwner(null);account.render(null);friendList([]);
+  waiting=false;syncSearch();startLocal();
 }
-$('#profile-form').onsubmit = async event => {
-  event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.currentTarget));
-  $('#save-profile').disabled = true;
-  try {
-    await session();
-    Object.assign(player,await request('/profile',data));
-    renderProfile(); notify('Профиль сохранён'); soundCue('start');
-  } catch (error) { notify(error.message); }
-  finally { $('#save-profile').disabled = false; }
-};
+async function acceptIdentity(row,upgrade=false) {
+  const changed=player?.id!==row.id;
+  if(changed && online && !online.state.result){
+    if(waiting)await request('/quick',{cancel:true}).catch(()=>{});
+    else if(online.black && player?.id)sessionStorage.setItem('shakh-room-'+player.id,online.id);
+  }
+  if(changed){waiting=false;syncSearch();startLocal();friendList([]);}
+  player={...(!changed?player:{}),...row};
+  if(row.token)save('hod-token',row.token);
+  study.setOwner(player.registered?player.id:null,upgrade);
+  account.render(player);setConnection(true);
+  if(changed && player.registered){
+    const id=sessionStorage.getItem('shakh-room-'+player.id);
+    if(id){try{const game=await request('/games/'+id);if(!game.state.result)applyNetwork(game,true);}catch{}}
+  }
+  if(player.nick)refreshFriends().catch(()=>{});
+}
+async function signOut(){
+  if(waiting)await request('/quick',{cancel:true});
+  if(online?.black && !online.state.result)sessionStorage.setItem('shakh-room-'+player.id,online.id);
+  await request('/logout',{});
+  clearIdentity();
+}
+window.addEventListener('storage',event=>{if(event.key==='hod-token' && event.newValue!==(player?.token || null))location.reload();});
 function friendList(people) {
   const list = $('#friends-list');
   list.replaceChildren();
@@ -156,7 +169,7 @@ function friendList(people) {
     const name = document.createElement('strong');
     const nick = document.createElement('small');
     line.className = 'friend-row'; avatar.className = 'avatar';
-    avatar.textContent = person.name.slice(0,1).toUpperCase();
+    showAvatar(avatar,person.name,avatarUrl(person.avatar));
     name.textContent = person.name;
     const status = person.status === 'accepted' ? (Date.now()-person.seen < 70000 ? ' · в сети' : '') : (person.incoming ? ' · входящий запрос' : ' · ждёт ответа');
     nick.textContent = '@'+person.nick+status;
@@ -177,7 +190,7 @@ function friendList(people) {
   }
 }
 async function refreshFriends() {
-  if (player?.nick) friendList(await request('/friends'));
+  if(player?.nick){ const id=player.id, result=await request('/friends'); if(player?.id===id)friendList(result); }
 }
 $('#friend-form').onsubmit = async event => {
   event.preventDefault();
@@ -308,7 +321,8 @@ function renderClocks() {
     const seconds = Math.ceil(Math.max(0,ms)/1000);
     node.querySelector('strong').textContent = name;
     node.querySelector('small').textContent = online ? (color===online.color?'Ты':(online.black?'Соперник':'Свободное место'))+' · '+colorName(color).toLowerCase() : (bot ? colorName(color) : 'Локальная партия');
-    avatar.textContent = color==='w'?'Б':'Ч';
+    const key=online?.[color==='w'?'whiteAvatar':'blackAvatar'] || (bot && color==='w'?player?.avatar:null);
+    showAvatar(avatar,color==='w'?'Б':'Ч',avatarUrl(key));
     avatar.classList.toggle('light-avatar',color==='w');
     avatar.classList.toggle('dark-avatar',color==='b');
     time.textContent = String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
@@ -590,6 +604,7 @@ async function entry() {
     else { await request('/health'); setConnection(true); }
   } catch { setConnection(false); }
 }
+const account=accountPanel({request,session,accept:acceptIdentity,signOut,avatarUrl});
 const study=setupStudy({sound:soundCue,promote,resultLabel});
 initBoard();
 startLocal(false);

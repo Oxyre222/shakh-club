@@ -26,7 +26,9 @@ function positionBoard(container,game,facing,click,selected,last) {
   container.replaceChildren(fragment);
 }
 export function setupStudy({sound,promote,resultLabel}) {
-  const solved=new Set(stored('shakh-solved',[]));
+  let owner=stored('shakh-study-owner',null);
+  const key=base=>owner?base+'-'+owner:base;
+  let solved=new Set(stored(key('shakh-solved'),[]));
   let index=0,puzzle,board,ply,selected,facing,last,timer,done;
   const feedback=msg=>{byId('puzzle-message').textContent=msg;};
   const progress=()=>{byId('puzzle-progress').textContent='Решено '+solved.size+' из '+puzzles.length;};
@@ -43,7 +45,7 @@ export function setupStudy({sound,promote,resultLabel}) {
     }
     last=board.move(fromUci(move.lan));ply++;selected=null;render();
     if(ply===puzzle.line.length) {
-      done=true;solved.add(puzzle.id);persist('shakh-solved',[...solved]);progress();byId('hint').disabled=true;
+      done=true;solved.add(puzzle.id);persist(key('shakh-solved'),[...solved]);progress();byId('hint').disabled=true;
       feedback('Решено! '+puzzle.explanation);sound('end');return;
     }
     sound('move');feedback('Верно. Соперник отвечает…');
@@ -63,12 +65,12 @@ export function setupStudy({sound,promote,resultLabel}) {
   byId('hint').onclick=()=>{if(board.turn()===facing&&!done){const move=puzzle.line[ply];feedback(ply?'Посмотри на фигуру на поле '+move.slice(0,2)+'.':puzzle.hint);}};
   choose(0);
 
-  let records=stored('shakh-reports',[]), current,step=0,analysis;
+  let records=stored(key('shakh-reports'),[]), current,step=0,analysis;
   let moves=[];
   function saveGame(record) {
-    records=stored('shakh-reports',records);
+    records=stored(key('shakh-reports'),records);
     if(records.some(row=>row.id===record.id))return;
-    records=[record,...records].slice(0,60);persist('shakh-reports',records);
+    records=[record,...records].slice(0,60);persist(key('shakh-reports'),records);
     if(!byId('reports').hidden)openReports(record.id);
   }
   function at(n) {
@@ -105,12 +107,12 @@ export function setupStudy({sound,promote,resultLabel}) {
     analysis.onmessage=({data})=>{
       analysis.terminate();
       if(data.error){byId('report-note').textContent=data.error;return;}
-      current.moments=data.result;records=stored('shakh-reports',records).map(r=>r.id===id?current:r);persist('shakh-reports',records);insights(data.result);
+      current.moments=data.result;records=stored(key('shakh-reports'),records).map(r=>r.id===id?current:r);persist(key('shakh-reports'),records);insights(data.result);
     };
     analysis.postMessage({type:'analysis',moves:current.moves});
   }
   function openReports(focus) {
-    records=stored('shakh-reports',records);
+    records=stored(key('shakh-reports'),records);
     byId('report-empty').hidden=!!records.length;byId('report-view').hidden=!records.length;
     if(!records.length)return;
     const list=byId('report-list');list.replaceChildren();
@@ -119,5 +121,17 @@ export function setupStudy({sound,promote,resultLabel}) {
   }
   byId('report-list').onchange=e=>selectReport(e.target.value);
   byId('review-prev').onclick=()=>at(step-1);byId('review-next').onclick=()=>at(step+1);
-  return {saveGame,openReports};
+  function setOwner(next,upgrade=false){
+    if(owner===next)return;
+    const adopt=upgrade && !owner && next;
+    analysis?.terminate();current=null;
+    owner=next;persist('shakh-study-owner',next);
+    if(adopt){
+      persist(key('shakh-solved'),[...solved]);persist(key('shakh-reports'),records);
+      persist('shakh-solved',[]);persist('shakh-reports',[]);
+    }
+    solved=new Set(stored(key('shakh-solved'),[]));records=stored(key('shakh-reports'),[]);
+    choose(0);if(!byId('reports').hidden)openReports();
+  }
+  return {saveGame,openReports,setOwner};
 }
