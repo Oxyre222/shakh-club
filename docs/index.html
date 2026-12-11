@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fafafa"><meta name="description" content="ШАХ — шахматный клуб. Сыграй с ботом или другом, решай задачи и разбирай партии.">
+<title>ШАХ — шахматный клуб</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12'/%3E%3Cpath d='M13 15h8v26h7V15h8v26h7V15h8v34H13z' fill='white'/%3E%3C/svg%3E"><link rel="stylesheet" href="./styles.css"><script type="module" src="./app.js"></script></head>
+<body><header class="rail"><div class="bar">
+<a href="#home" class="brand" aria-label="ШАХ — главная"><span class="logo-sign" aria-hidden="true"><i></i><i></i><i></i></span>ШАХ</a>
+<nav class="nav" aria-label="Разделы"><a data-page="home" href="#home">Клуб</a><a data-page="game" href="#game">Играть</a><a data-page="puzzles" href="#puzzles">Задачи</a><a data-page="reports" href="#reports">Отчёты</a><a data-page="friends" href="#friends">Друзья <span class="badge" id="friend-count" hidden></span></a></nav>
+<div class="top-actions"><button class="icon-button" id="sound" aria-pressed="true" title="Выключить звук"><span data-icon="sound"></span><span class="sr">Звук</span></button><a class="top-profile" href="#profile" title="Профиль"><span class="avatar" id="nav-avatar">Г</span><span id="nav-name">Гость</span></a></div>
+</div></header><main class="main"><div class="content">
+<section id="home" class="page">
+<div class="cover"><div class="cover-copy"><div class="kicker"><span class="rule"></span> Шахматный клуб</div>
+<h1>Твой<br><em>ход.</em></h1><p>Сыграй с ботом или вызови друга.<br>Каждую партию можно разобрать по ходам.</p>
+<div class="cover-actions"><button class="primary" id="home-bot"><span data-icon="knight"></span>Играть с ботом</button><button class="secondary" id="home-online"><span data-icon="globe"></span>Игра по сети</button></div><a class="resume text-button" href="#game" id="resume" hidden>Вернуться к партии</a></div>
+<figure class="poster"><canvas id="sculpture" aria-hidden="true"></canvas><figcaption><span>Король</span><span lang="en">K</span></figcaption><button type="button" id="motion" class="motion" aria-label="Приостановить анимацию" title="Приостановить анимацию">Ⅱ</button></figure></div>
+<div class="club-modes"><a href="#puzzles"><span data-icon="puzzle"></span><div><h2>Задачи</h2><p>Тренируй тактику на доске</p></div></a><a href="#reports"><span data-icon="report"></span><div><h2>Отчёты</h2><p>Разбери ключевые ходы</p></div></a><a href="#friends"><span data-icon="friends"></span><div><h2>Друзья</h2><p>Пригласи соперника в клуб</p></div></a></div>
+</section>
+<section id="game" class="page" hidden><div class="hero"><div><div class="kicker">Игровой зал</div><h1>Партия</h1></div><button class="secondary" id="invite-top"><span data-icon="link"></span>Пригласить друга</button></div>
+        <div class="arena">
+          <section class="playfield" aria-label="Шахматная партия">
+            <div class="player" id="player-top"><span class="avatar piece-avatar dark-avatar">Ч</span><div><strong>Чёрные</strong><small>Локальная партия</small></div><time>10:00</time></div>
+            <div class="board-wrap"><div id="board" class="board" aria-label="Шахматная доска"></div></div>
+            <div class="player" id="player-bottom"><span class="avatar piece-avatar light-avatar">Б</span><div><strong>Белые</strong><small>Твой компьютер</small></div><time class="active-clock">10:00</time></div>
+          </section>
+          <aside class="side-stack">
+            <section class="panel controls">
+              <div class="section-title"><span class="block-icon" data-icon="zap"></span><div><h2>Новая партия</h2><p>Выбери контроль времени</p></div></div>
+              <div class="time-grid" role="group" aria-label="Контроль времени">
+                <button data-time="3+2" aria-pressed="false"><strong>3+2</strong><small>Блиц</small></button>
+                <button data-time="10+0" aria-pressed="true"><strong>10 мин</strong><small>Рапид</small></button>
+                <button data-time="30+0" aria-pressed="false"><strong>30 мин</strong><small>Классика</small></button>
+              </div>
+              <button class="primary" id="bot-setup">Играть с ботом</button><button class="secondary full" id="match"><span data-icon="globe"></span><span id="match-label">Найти соперника</span></button>
+              <button class="secondary full" id="local"><span data-icon="board"></span> Играть на одном экране</button>
+            </section>
+            <section class="panel moves">
+              <div class="moves-head"><div><h2>Ходы партии</h2><p id="game-status" aria-live="polite">Ход белых</p></div><button class="icon-button" id="flip" title="Перевернуть доску"><span data-icon="flip"></span><span class="sr">Перевернуть доску</span></button></div>
+              <div class="move-list" id="moves"><p>Сделай первый ход</p></div>
+              <div class="move-foot"><a id="game-report" class="text-button" href="#reports" hidden>Открыть отчёт</a><span id="mode-label">Локальная партия</span><button class="text-button" id="resign" hidden>Сдаться</button><button class="text-button" id="undo">Отменить ход</button></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+<section id="puzzles" class="page" hidden><div class="hero"><div><div class="kicker">Практика</div><h1>Задачи</h1></div><span id="puzzle-progress" class="meta"></span></div>
+<div class="practice-layout"><div class="board-wrap"><div id="puzzle-board" class="board" aria-label="Доска задачи"></div></div>
+<div class="panel study-panel"><label for="puzzle-select">Выбор задачи</label><select id="puzzle-select"></select><span class="kicker" id="puzzle-level"></span><h2 id="puzzle-title"></h2><p id="puzzle-goal"></p><p class="status-box" id="puzzle-message" aria-live="polite"></p><div class="actions"><button id="hint" class="secondary">Подсказка</button><button id="puzzle-retry" class="text-button">Сначала</button></div><button id="next-puzzle" class="primary">Следующая задача</button></div></div></section>
+<section id="reports" class="page" hidden><div class="hero"><div><div class="kicker">Архив</div><h1>Отчёты</h1></div></div>
+<div id="report-empty" class="empty-panel"><span data-icon="report"></span><h2>Здесь появится первая партия</h2><p>Сыграй партию до конца или сдайся. Мы сохраним ходы для разбора в этом браузере.</p><a href="#game" class="primary">Начать партию</a></div>
+<div id="report-view" hidden><label for="report-list">Сыгранные партии</label><select id="report-list"></select><div class="practice-layout"><div><div class="board-wrap"><div class="board" id="review-board" aria-label="Позиция в отчёте"></div></div><div class="review-controls"><button class="secondary" id="review-prev">Назад</button><span id="review-index"></span><button class="secondary" id="review-next">Вперёд</button></div></div><div class="panel study-panel"><div class="kicker" id="report-mode"></div><h2 id="report-result"></h2><p id="report-stats"></p><h3>Ключевые ходы</h3><p class="meta" id="report-note"></p><div id="report-insights"></div><h3>Запись партии</h3><div id="report-moves"></div></div></div></div></section>      <section id="friends" class="page" hidden>
+        <div class="hero"><div><h1>Друзья</h1><p>Находи игроков по нику и приглашай их за доску.</p></div></div>
+        <div class="profile-layout">
+          <section class="panel form-panel"><h2>Добавить друга</h2><form id="friend-form"><label for="friend-nick">Ник игрока</label><input id="friend-nick" name="nick" placeholder="Например, knight42" maxlength="20" required><button class="primary">Отправить запрос</button></form></section>
+          <section class="panel form-panel"><h2>Мои друзья</h2><div id="friends-list" class="friends-list"><p>Создай профиль, чтобы добавлять друзей.</p></div></section>
+        </div>
+      </section>
+      <section id="profile" class="page" hidden>
+        <div class="hero"><div><h1>Профиль</h1><p>Выбери имя, которое увидят друзья и соперники.</p></div></div>
+        <div class="profile-layout">
+          <section class="panel form-panel"><h2 id="profile-heading">Создать профиль</h2><form id="profile-form"><label for="display-name">Имя</label><input id="display-name" name="name" autocomplete="off" maxlength="24" required placeholder="Имя игрока"><label for="profile-nick">Ник</label><input id="profile-nick" name="nick" autocomplete="off" pattern="[A-Za-z0-9_]{3,20}" minlength="3" maxlength="20" required placeholder="knight42"><p class="form-note">От 3 до 20 латинских букв, цифр или знаков подчёркивания. Вход сохраняется в этом браузере.</p><button class="primary" id="save-profile">Создать профиль</button></form></section>
+          <section class="panel form-panel profile-preview"><span class="avatar" id="profile-avatar">Г</span><h2 id="preview-name">Гость</h2><p id="preview-nick">Выбери собственный ник</p><a href="#friends" class="secondary">Открыть друзей</a></section>
+        </div>
+      </section>
+    </div>
+  </main><footer><div><strong>ШАХ</strong><span>Шахматный клуб</span><span id="connection" role="status">Подключаемся…</span></div></footer>
+  <dialog id="dialog"><div class="dialog-header"><h2 id="dialog-title"></h2><button type="button" class="icon-button" id="close-dialog" aria-label="Закрыть">×</button></div><div id="dialog-body"></div></dialog>
+  <div class="toast" role="status" id="toast" hidden></div>
+</body>
+</html>
